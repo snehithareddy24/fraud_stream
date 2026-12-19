@@ -28,7 +28,7 @@ from ..config import (
     settings,
 )
 from ..features.identity import derive_identity
-from ..inference.predictor import ModelNotTrainedError, get_predictor
+from ..inference.predictor import ModelNotTrainedError, get_predictor, reset_predictor
 from ..investigations import InvestigationConflict, InvestigationNotFound
 from ..risk.scoring import assess
 from ..streaming.generator import (
@@ -480,6 +480,44 @@ def model_details(user: AuthenticatedUser = Depends(require_user)) -> Dict[str, 
         for band in RISK_BANDS
     ]
     return metadata
+
+
+@router.post("/model/train", tags=["model"])
+def trigger_training(
+    source: Optional[str] = Query(default=None),
+    user: AuthenticatedUser = Depends(require_user),
+) -> Dict[str, Any]:
+    """Train or retrain the detection models on the specified or uploaded dataset."""
+    from ..training.train import run_training
+
+    processor = get_processor()
+    if processor.is_running:
+        processor.stop()
+
+    data_path = None
+    if source:
+        for base in (UPLOAD_DIR, DATA_DIR):
+            candidate = base / source
+            if candidate.exists():
+                data_path = candidate
+                break
+        if data_path is None:
+            raise HTTPException(status_code=404, detail=f"Dataset '{source}' not found")
+
+    try:
+        report = run_training(data_path=data_path, fast=True)
+        reset_predictor()
+        processor.reload_predictor()
+        return {
+            "success": True,
+            "selected_model": report.get("selected_model"),
+            "threshold": report.get("threshold"),
+            "test_metrics": report.get("test_metrics"),
+            "training_seconds": report.get("training_seconds"),
+        }
+    except Exception as error:
+        logger.exception("Model training endpoint failed: %s", error)
+        raise HTTPException(status_code=500, detail=str(error)) from error
 
 
 @router.get("/dataset/info", tags=["dataset"])

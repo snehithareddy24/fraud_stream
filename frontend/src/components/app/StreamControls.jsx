@@ -12,6 +12,7 @@ const SPEEDS = [
 export default function StreamControls() {
   const { isRunning, busy, startStream, stopStream, streamStatus, health, dataset } = useStream();
   const [open, setOpen] = useState(false);
+  const [source, setSource] = useState('');
   const [limit, setLimit] = useState(2000);
   const [delay, setDelay] = useState(120);
   const [persist, setPersist] = useState(true);
@@ -24,14 +25,14 @@ export default function StreamControls() {
   // the operator start near labelled fraud instead; ordering is untouched.
   const fraudIndex = dataset && dataset.fraud_index ? dataset.fraud_index : null;
   const startPoints = [{ value: 0, label: 'From the beginning', detail: 'Chronological, row 1' }];
-  if (fraudIndex && fraudIndex.recommended_skip) {
+  if (fraudIndex && fraudIndex.recommended_skip && !source) {
     startPoints.push({
       value: fraudIndex.recommended_skip,
       label: 'At the first labelled fraud',
       detail: `Row ${fraudIndex.recommended_skip.toLocaleString()} of ${fraudIndex.total_rows.toLocaleString()}`,
     });
   }
-  if (fraudIndex && fraudIndex.densest_window && fraudIndex.densest_window.start) {
+  if (fraudIndex && fraudIndex.densest_window && fraudIndex.densest_window.start && !source) {
     startPoints.push({
       value: fraudIndex.densest_window.start,
       label: 'Fraud-dense window',
@@ -58,6 +59,7 @@ export default function StreamControls() {
   const modelMissing = health && health.model_loaded === false;
 
   const settings = () => ({
+    source: source || undefined,
     limit: Number(limit),
     delay_ms: Number(delay),
     skip: Number(skip),
@@ -95,11 +97,17 @@ export default function StreamControls() {
     }
   };
 
+  const currentSourceConfig = streamStatus && streamStatus.config && streamStatus.config.source;
+  const currentSourceName = currentSourceConfig
+    ? currentSourceConfig.split(/[/\\]/).pop()
+    : null;
+
   return (
     <div className="relative flex items-center gap-2" ref={popover}>
       {streamStatus && streamStatus.processed ? (
         <span className="tabular hidden text-[12.5px] text-ink-500 sm:inline">
           {streamStatus.processed.toLocaleString()} processed
+          {currentSourceName ? ` (${currentSourceName})` : ''}
         </span>
       ) : null}
 
@@ -129,14 +137,36 @@ export default function StreamControls() {
         <div
           role="dialog"
           aria-label="Stream settings"
-          className="absolute right-0 top-[calc(100%+10px)] z-40 w-[292px] rounded-lg border border-hairline bg-white p-4 shadow-lift"
+          className="absolute right-0 top-[calc(100%+10px)] z-40 w-[300px] rounded-lg border border-hairline bg-white p-4 shadow-lift"
         >
           <p className="text-[13.5px] font-semibold text-ink-900">Stream settings</p>
           <p className="mt-1 text-[12.5px] leading-relaxed text-ink-500">
-            Replays the held-out test split through the Python generator.
+            Replays transactions sequentially through the detection engine.
           </p>
 
-          <label className="mt-4 block" htmlFor="stream-limit">
+          <label className="mt-4 block" htmlFor="stream-source">
+            <span className="field-label">Dataset source</span>
+            <select
+              id="stream-source"
+              value={source}
+              onChange={(event) => {
+                setSource(event.target.value);
+                setSkip(0);
+              }}
+              className="field-input py-2 text-[13px]"
+            >
+              <option value="">Default (stream_test.csv - 42,560 rows)</option>
+              {dataset && dataset.uploads && dataset.uploads.length
+                ? dataset.uploads.map((upload) => (
+                    <option key={upload.name} value={upload.name}>
+                      Uploaded: {upload.name}
+                    </option>
+                  ))
+                : null}
+            </select>
+          </label>
+
+          <label className="mt-3 block" htmlFor="stream-limit">
             <span className="field-label">Transactions to replay</span>
             <input
               id="stream-limit"
@@ -223,7 +253,7 @@ export default function StreamControls() {
             {isRunning ? 'Restart with these settings' : 'Start stream'}
           </button>
 
-          {fraudIndex ? (
+          {fraudIndex && !source ? (
             <p className="mt-2.5 text-2xs leading-relaxed text-ink-500">
               The held-out split holds {fraudIndex.fraud_count} labelled frauds in{' '}
               {fraudIndex.total_rows.toLocaleString()} rows. Start positions change only where the

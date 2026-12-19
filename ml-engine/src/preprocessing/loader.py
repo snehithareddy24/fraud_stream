@@ -45,11 +45,73 @@ class DatasetSplits:
 
 
 def _read_csv(path: Path, max_rows: Optional[int]) -> pd.DataFrame:
-    dtypes = {column: "float32" for column in PCA_FEATURES}
-    dtypes["Time"] = "float64"
-    dtypes["Amount"] = "float64"
-    frame = pd.read_csv(path, dtype=dtypes, nrows=max_rows)
-    return frame
+    raw_frame = pd.read_csv(path, nrows=max_rows, encoding="utf-8-sig")
+
+    # Check if standard PCA columns exist
+    has_standard = all(col in raw_frame.columns for col in ["Time", "Amount", *PCA_FEATURES])
+    if has_standard:
+        dtypes = {column: "float32" for column in PCA_FEATURES}
+        dtypes["Time"] = "float64"
+        dtypes["Amount"] = "float64"
+        return raw_frame.astype({k: v for k, v in dtypes.items() if k in raw_frame.columns})
+
+    # Adapt custom dataset columns to standard schema
+    col_map_lower = {str(c).strip().lstrip("\ufeff").lower(): c for c in raw_frame.columns}
+
+    # 1. Target column
+    target_col = None
+    for cand in ["class", "target", "label", "fraud", "is_fraud"]:
+        if cand in col_map_lower:
+            target_col = col_map_lower[cand]
+            break
+
+    # 2. Time column
+    if "time" in col_map_lower:
+        time_series = pd.to_numeric(raw_frame[col_map_lower["time"]], errors="coerce").fillna(0.0)
+    else:
+        time_series = pd.Series(range(len(raw_frame)), dtype="float64")
+
+    # 3. Amount column
+    amount_col = None
+    for cand in ["amount", "transaction_amount", "amt", "price", "val", "cost", "value"]:
+        if cand in col_map_lower:
+            amount_col = col_map_lower[cand]
+            break
+
+    exclude = {
+        col_map_lower.get(k)
+        for k in ["class", "target", "label", "fraud", "is_fraud", "customerid", "id", "time", "amount"]
+        if k in col_map_lower
+    }
+    numeric_cols = [
+        c
+        for c in raw_frame.columns
+        if c not in exclude and pd.to_numeric(raw_frame[c], errors="coerce").notnull().sum() > 0.5 * len(raw_frame)
+    ]
+
+    if amount_col:
+        amount_series = pd.to_numeric(raw_frame[amount_col], errors="coerce").fillna(100.0)
+    elif numeric_cols:
+        amount_series = pd.to_numeric(raw_frame[numeric_cols[-1]], errors="coerce").abs().fillna(100.0)
+    else:
+        amount_series = pd.Series([100.0] * len(raw_frame), dtype="float64")
+
+    data_dict: Dict[str, Any] = {"Time": time_series, "Amount": amount_series}
+    for idx in range(1, 29):
+        v_name = f"V{idx}"
+        if v_name.lower() in col_map_lower:
+            data_dict[v_name] = pd.to_numeric(raw_frame[col_map_lower[v_name.lower()]], errors="coerce").fillna(0.0).astype("float32")
+        elif idx - 1 < len(numeric_cols):
+            data_dict[v_name] = pd.to_numeric(raw_frame[numeric_cols[idx - 1]], errors="coerce").fillna(0.0).astype("float32")
+        else:
+            data_dict[v_name] = pd.Series([0.0] * len(raw_frame), dtype="float32")
+
+    if target_col is not None:
+        data_dict[TARGET_COLUMN] = pd.to_numeric(raw_frame[target_col], errors="coerce").fillna(0).astype("int8")
+    elif TARGET_COLUMN in raw_frame.columns:
+        data_dict[TARGET_COLUMN] = pd.to_numeric(raw_frame[TARGET_COLUMN], errors="coerce").fillna(0).astype("int8")
+
+    return pd.DataFrame(data_dict)
 
 
 def load_dataset(
@@ -154,12 +216,12 @@ def time_aware_split(
         "train_rows": int(len(train)),
         "validation_rows": int(len(validation)),
         "test_rows": int(len(test)),
-        "train_time_range": [float(train["Time"].min()), float(train["Time"].max())],
+        "train_time_range": [float(train["Time"].min()) if len(train) else 0.0, float(train["Time"].max()) if len(train) else 0.0],
         "validation_time_range": [
-            float(validation["Time"].min()),
-            float(validation["Time"].max()),
+            float(validation["Time"].min()) if len(validation) else 0.0,
+            float(validation["Time"].max()) if len(validation) else 0.0,
         ],
-        "test_time_range": [float(test["Time"].min()), float(test["Time"].max())],
+        "test_time_range": [float(test["Time"].min()) if len(test) else 0.0, float(test["Time"].max()) if len(test) else 0.0],
     }
     if TARGET_COLUMN in ordered.columns:
         stats["train_fraud"] = int(train[TARGET_COLUMN].sum())

@@ -105,6 +105,13 @@ export const api = {
   account: (accountId) => request(client.get(`/api/accounts/${encodeURIComponent(accountId)}`)),
   model: () => request(client.get('/api/model')),
   datasetInfo: () => request(client.get('/api/dataset/info')),
+  trainModel: (source) =>
+    request(
+      client.post('/api/model/train', null, {
+        params: { source: source || undefined },
+        timeout: 120000,
+      }),
+    ),
   uploadDataset: (file) => {
     const form = new FormData();
     form.append('file', file);

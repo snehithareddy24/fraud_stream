@@ -1,19 +1,19 @@
 {
-  "model_name": "xgboost",
-  "estimator": "XGBClassifier",
+  "model_name": "logistic_regression",
+  "estimator": "LogisticRegression",
   "version": "1.0.0",
-  "trained_at": "2026-08-13T07:21:46.794212+00:00",
-  "training_seconds": 74.44,
-  "threshold": 0.184152,
+  "trained_at": "2026-12-19T03:34:56.442450+00:00",
+  "training_seconds": 139.54,
+  "threshold": 0.999965,
   "threshold_tuning": {
     "strategy": "max_f2_with_precision_floor",
     "reason": "maximised F2 among thresholds with precision >= 0.50",
     "beta": 2.0,
     "min_precision": 0.5,
-    "precision_at_threshold": 0.882353,
-    "recall_at_threshold": 0.818182,
-    "f1_at_threshold": 0.849057,
-    "fbeta_at_threshold": 0.830258
+    "precision_at_threshold": 0.843137,
+    "recall_at_threshold": 0.781818,
+    "f1_at_threshold": 0.811321,
+    "fbeta_at_threshold": 0.793358
   },
   "risk_bands": [
     {
@@ -323,18 +323,18 @@
   },
   "metrics": {
     "validation": {
-      "threshold": 0.184152,
-      "precision": 0.882353,
-      "recall": 0.818182,
-      "f1_score": 0.849057,
-      "pr_auc": 0.847199,
-      "roc_auc": 0.987967,
-      "false_positive_rate": 0.000141,
+      "threshold": 0.999965,
+      "precision": 0.843137,
+      "recall": 0.781818,
+      "f1_score": 0.811321,
+      "pr_auc": 0.841428,
+      "roc_auc": 0.98172,
+      "false_positive_rate": 0.000188,
       "confusion_matrix": {
-        "true_negative": 42497,
-        "false_positive": 6,
-        "false_negative": 10,
-        "true_positive": 45
+        "true_negative": 42495,
+        "false_positive": 8,
+        "false_negative": 12,
+        "true_positive": 43
       },
       "support": {
         "total": 42558,
@@ -343,18 +343,18 @@
       }
     },
     "test": {
-      "threshold": 0.184152,
-      "precision": 0.75,
-      "recall": 0.75,
-      "f1_score": 0.75,
-      "pr_auc": 0.762879,
-      "roc_auc": 0.973697,
-      "false_positive_rate": 0.000306,
+      "threshold": 0.999965,
+      "precision": 0.791667,
+      "recall": 0.730769,
+      "f1_score": 0.76,
+      "pr_auc": 0.71571,
+      "roc_auc": 0.977577,
+      "false_positive_rate": 0.000235,
       "confusion_matrix": {
-        "true_negative": 42495,
-        "false_positive": 13,
-        "false_negative": 13,
-        "true_positive": 39
+        "true_negative": 42498,
+        "false_positive": 10,
+        "false_negative": 14,
+        "true_positive": 38
       },
       "support": {
         "total": 42560,
@@ -446,7 +446,7 @@
     },
     {
       "recall": 1.0,
-      "precision": 0.0019
+      "precision": 0.0018
     },
     {
       "recall": 1.0,
@@ -454,7 +454,7 @@
     },
     {
       "recall": 1.0,
-      "precision": 0.002
+      "precision": 0.0019
     },
     {
       "recall": 1.0,
@@ -529,15 +529,15 @@
       "precision": 0.0038
     },
     {
-      "recall": 0.9615,
-      "precision": 0.0039
+      "recall": 1.0,
+      "precision": 0.004
     },
     {
-      "recall": 0.9615,
-      "precision": 0.0041
+      "recall": 1.0,
+      "precision": 0.0042
     },
     {
-      "recall": 0.9615,
+      "recall": 0.9808,
       "precision": 0.0044
     },
     {
@@ -546,15 +546,15 @@
     },
     {
       "recall": 0.9615,
-      "precision": 0.005
+      "precision": 0.0049
     },
     {
-      "recall": 0.9423,
+      "recall": 0.9615,
       "precision": 0.0053
     },
     {
-      "recall": 0.9423,
-      "precision": 0.0057
+      "recall": 0.9615,
+      "precision": 0.0058
     },
     {
       "recall": 0.9423,
@@ -569,36 +569,36 @@
       "precision": 0.0074
     },
     {
-      "recall": 0.9038,
-      "precision": 0.0082
+      "recall": 0.9231,
+      "precision": 0.0083
+    },
+    {
+      "recall": 0.9231,
+      "precision": 0.0095
     },
     {
       "recall": 0.9038,
-      "precision": 0.0094
+      "precision": 0.0108
     },
     {
       "recall": 0.9038,
-      "precision": 0.0109
+      "precision": 0.013
+    },
+    {
+      "recall": 0.9038,
+      "precision": 0.0163
     },
     {
       "recall": 0.8846,
-      "precision": 0.0129
-    },
-    {
-      "recall": 0.8846,
-      "precision": 0.0161
-    },
-    {
-      "recall": 0.8846,
-      "precision": 0.0214
+      "precision": 0.0212
     },
     {
       "recall": 0.8654,
-      "precision": 0.0314
+      "precision": 0.031
     },
     {
-      "recall": 0.8269,
-      "precision": 0.0599
+      "recall": 0.8077,
+      "precision": 0.0576
     },
     {
       "recall": 0.0,
@@ -607,12 +607,12 @@
   ],
   "latency": {
     "sample_size": 500,
-    "average_ms": 0.9739,
-    "median_ms": 0.9185,
-    "p95_ms": 1.588,
-    "p99_ms": 1.932,
-    "min_ms": 0.5453,
-    "max_ms": 2.2913,
+    "average_ms": 4.8283,
+    "median_ms": 4.713,
+    "p95_ms": 5.8367,
+    "p99_ms": 7.4716,
+    "min_ms": 4.1075,
+    "max_ms": 8.1118,
     "target_ms": 50.0,
     "within_target": true,
     "p99_within_target": true
@@ -622,8 +622,8 @@
     {
       "model_name": "logistic_regression",
       "estimator": "LogisticRegression",
-      "fit_seconds": 1.09,
-      "threshold": 0.9999652588578262,
+      "fit_seconds": 0.99,
+      "threshold": 0.9999652588578253,
       "validation": {
         "threshold": 0.999965,
         "precision": 0.843137,
@@ -646,12 +646,12 @@
       },
       "latency": {
         "sample_size": 500,
-        "average_ms": 1.071,
-        "median_ms": 0.8824,
-        "p95_ms": 2.233,
-        "p99_ms": 3.2935,
-        "min_ms": 0.5794,
-        "max_ms": 9.853,
+        "average_ms": 0.8628,
+        "median_ms": 0.8534,
+        "p95_ms": 0.9425,
+        "p99_ms": 1.0929,
+        "min_ms": 0.782,
+        "max_ms": 1.4828,
         "target_ms": 50.0,
         "within_target": true,
         "p99_within_target": true
@@ -660,7 +660,7 @@
     {
       "model_name": "random_forest",
       "estimator": "RandomForestClassifier",
-      "fit_seconds": 44.05,
+      "fit_seconds": 49.45,
       "threshold": 0.23721312452705523,
       "validation": {
         "threshold": 0.237213,
@@ -684,21 +684,21 @@
       },
       "latency": {
         "sample_size": 500,
-        "average_ms": 22.0456,
-        "median_ms": 18.0156,
-        "p95_ms": 33.1625,
-        "p99_ms": 46.3795,
-        "min_ms": 14.1066,
-        "max_ms": 59.6438,
+        "average_ms": 48.4242,
+        "median_ms": 47.0119,
+        "p95_ms": 62.1228,
+        "p99_ms": 64.8917,
+        "min_ms": 44.4467,
+        "max_ms": 108.3356,
         "target_ms": 50.0,
-        "within_target": true,
-        "p99_within_target": true
+        "within_target": false,
+        "p99_within_target": false
       }
     },
     {
       "model_name": "isolation_forest",
       "estimator": "IsolationForest",
-      "fit_seconds": 1.97,
+      "fit_seconds": 3.36,
       "threshold": 0.9776702893987533,
       "validation": {
         "threshold": 0.97767,
@@ -722,12 +722,12 @@
       },
       "latency": {
         "sample_size": 500,
-        "average_ms": 3.8972,
-        "median_ms": 3.2681,
-        "p95_ms": 6.1328,
-        "p99_ms": 8.4102,
-        "min_ms": 2.5992,
-        "max_ms": 77.6518,
+        "average_ms": 8.6344,
+        "median_ms": 8.4721,
+        "p95_ms": 9.501,
+        "p99_ms": 11.6189,
+        "min_ms": 7.8485,
+        "max_ms": 26.3205,
         "target_ms": 50.0,
         "within_target": true,
         "p99_within_target": true
@@ -736,7 +736,7 @@
     {
       "model_name": "xgboost",
       "estimator": "XGBClassifier",
-      "fit_seconds": 4.85,
+      "fit_seconds": 34.35,
       "threshold": 0.18415236473083496,
       "validation": {
         "threshold": 0.184152,
@@ -760,12 +760,12 @@
       },
       "latency": {
         "sample_size": 500,
-        "average_ms": 1.0753,
-        "median_ms": 0.9456,
-        "p95_ms": 1.7613,
-        "p99_ms": 2.0641,
-        "min_ms": 0.5774,
-        "max_ms": 3.4563,
+        "average_ms": 19.7653,
+        "median_ms": 17.6041,
+        "p95_ms": 35.4028,
+        "p99_ms": 44.5908,
+        "min_ms": 9.664,
+        "max_ms": 59.3577,
         "target_ms": 50.0,
         "within_target": true,
         "p99_within_target": true
@@ -776,7 +776,7 @@
     "criteria": "p95 single-transaction latency must stay under 50 ms and preferably under 25 ms (2x headroom); among those candidates the best PR-AUC wins",
     "latency_target_ms": 50.0,
     "comfortable_latency_ms": 25.0,
-    "selected": "xgboost"
+    "selected": "logistic_regression"
   },
   "leakage_check": {
     "passed": true,

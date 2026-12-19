@@ -57,6 +57,10 @@ class StreamProcessor:
             self._predictor = get_predictor()
         return self._predictor
 
+    def reload_predictor(self) -> FraudPredictor:
+        self._predictor = None
+        return self.predictor
+
     @property
     def writer(self) -> SupabaseWriter:
         if self._writer is None:

@@ -11,12 +11,15 @@ import { formatBytes, formatCurrency, formatNumber, formatScore } from '../utils
 
 export default function Dataset() {
   useDocumentTitle('Dataset and stream');
-  const { dataset, health, streamStatus, refreshReference, startStream, busy } = useStream();
+  const { dataset, health, streamStatus, refreshReference, startStream, stopStream, isRunning, busy } = useStream();
 
   const fileInput = useRef(null);
   const [uploading, setUploading] = useState(false);
   const [uploadResult, setUploadResult] = useState(null);
   const [uploadError, setUploadError] = useState(null);
+  const [training, setTraining] = useState(false);
+  const [trainResult, setTrainResult] = useState(null);
+  const [trainError, setTrainError] = useState(null);
 
   const profile = dataset && dataset.profile ? dataset.profile : null;
   const cleaning = profile ? profile.cleaning || {} : {};
@@ -29,6 +32,8 @@ export default function Dataset() {
     if (!file) return;
     setUploadError(null);
     setUploadResult(null);
+    setTrainResult(null);
+    setTrainError(null);
 
     if (!file.name.toLowerCase().endsWith('.csv')) {
       setUploadError('Only .csv files are accepted.');
@@ -55,17 +60,41 @@ export default function Dataset() {
   const streamUploaded = async (name) => {
     setUploadError(null);
     try {
-      await startStream({ source: name, delay_ms: 40, limit: 2000, persist: true, reset: true });
+      if (isRunning) {
+        await stopStream();
+      }
+      await startStream({ source: name, delay_ms: 80, limit: 5000, persist: true, reset: true });
     } catch (error) {
       setUploadError(error.message);
     }
   };
 
+  const trainOnDataset = async (name) => {
+    setTrainError(null);
+    setTrainResult(null);
+    setTraining(true);
+    try {
+      if (isRunning) {
+        await stopStream();
+      }
+      const result = await api.trainModel(name);
+      setTrainResult({ ...result, sourceName: name });
+      await refreshReference();
+    } catch (error) {
+      setTrainError(error.message);
+    } finally {
+      setTraining(false);
+    }
+  };
+
+  const activeSourceConfig = streamStatus && streamStatus.config && streamStatus.config.source;
+  const activeSourceName = activeSourceConfig ? activeSourceConfig.split(/[/\\]/).pop() : null;
+
   return (
     <>
       <PageHeader
         title="Dataset and stream"
-        subtitle="What the model was trained on, what the generator is replaying, and how to load your own file."
+        subtitle="What the model was trained on, what the generator is replaying, and how to load and train custom datasets."
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -97,21 +126,21 @@ export default function Dataset() {
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[1fr_1fr]">
         <Card>
-          <CardHeader title="Active files" subtitle="Resolved by the engine at startup" icon="file" />
+          <CardHeader title="Active files & Model" subtitle="Resolved by the engine at startup" icon="file" />
           <div className="px-5 py-4">
             {dataset ? (
               <dl>
                 <DefinitionRow label="Training dataset" mono>
-                  {dataset.training_dataset.name || 'not found'}
+                  {dataset.training_dataset.name || 'custom / upload'}
                 </DefinitionRow>
                 <DefinitionRow label="Size">
                   {formatBytes(dataset.training_dataset.size_bytes)}
                 </DefinitionRow>
                 <DefinitionRow label="Stream source" mono>
-                  {dataset.stream_source.name}
+                  {activeSourceName || dataset.stream_source.name}
                 </DefinitionRow>
                 <DefinitionRow label="Stream rows">
-                  {formatNumber(dataset.stream_source.rows)}
+                  {formatNumber(streamStatus?.source_total_rows || dataset.stream_source.rows)}
                 </DefinitionRow>
                 <DefinitionRow label="Model loaded">
                   {health && health.model_loaded ? health.model_name : 'none'}
@@ -126,16 +155,15 @@ export default function Dataset() {
 
             <div className="mt-4 rounded-md border border-hairline bg-paper p-3.5">
               <p className="text-[12.5px] leading-relaxed text-ink-600">
-                The stream replays <span className="mono">stream_test.csv</span>, the final 15 % of
-                the timeline that training never saw. Scoring transactions the model was fitted on
-                would produce flattering numbers that mean nothing.
+                Active stream source: <span className="mono font-semibold text-ink-900">{activeSourceName || 'stream_test.csv'}</span>.
+                You can stream custom CSVs, or train the ML model on any uploaded dataset below.
               </p>
             </div>
           </div>
         </Card>
 
         <Card>
-          <CardHeader title="Load a dataset" subtitle="CSV with Time, V1-V28, Amount and optional Class" icon="upload" />
+          <CardHeader title="Load a dataset" subtitle="Upload any transaction or application CSV file" icon="upload" />
           <div className="px-5 py-4">
             <label
               className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-hairline bg-paper px-6 py-8 text-center transition-colors hover:border-brand-300 hover:bg-brand-50/40"
@@ -155,7 +183,7 @@ export default function Dataset() {
                 accept={SUPPORTED_UPLOAD_TYPES}
                 className="sr-only"
                 onChange={onUpload}
-                disabled={uploading}
+                disabled={uploading || training}
               />
             </label>
 
@@ -165,41 +193,132 @@ export default function Dataset() {
               </div>
             ) : null}
 
+            {trainError ? (
+              <div className="mt-3">
+                <Banner tone="error" title="Model training failed">{trainError}</Banner>
+              </div>
+            ) : null}
+
+            {training ? (
+              <div className="mt-3">
+                <Banner tone="info" title="Training candidate models...">
+                  <div className="flex items-center gap-2 text-[13px] mt-1">
+                    <Spinner className="h-4 w-4 text-sky-600" />
+                    <span>Evaluating Logistic Regression, Random Forest, XGBoost & Isolation Forest on your dataset...</span>
+                  </div>
+                </Banner>
+              </div>
+            ) : null}
+
+            {trainResult ? (
+              <div className="mt-3">
+                <Banner tone="success" title={`Model trained on ${trainResult.sourceName || 'dataset'}`}>
+                  <div className="mt-1 text-[13px] space-y-1">
+                    <p>
+                      Selected: <strong>{trainResult.selected_model}</strong> (Threshold: {trainResult.threshold}) in {trainResult.training_seconds}s.
+                    </p>
+                    {trainResult.test_metrics ? (
+                      <p className="text-2xs text-ink-600">
+                        Test PR-AUC: {formatScore(trainResult.test_metrics.pr_auc, 3)} | Recall: {formatScore(trainResult.test_metrics.recall, 3)} | Precision: {formatScore(trainResult.test_metrics.precision, 3)} | F1: {formatScore(trainResult.test_metrics.f1_score, 3)}
+                      </p>
+                    ) : null}
+                    <div className="pt-2">
+                      <button
+                        type="button"
+                        className="btn-primary btn-sm"
+                        onClick={() => streamUploaded(trainResult.sourceName)}
+                        disabled={busy || training}
+                      >
+                        <Icon name="play" className="h-3.5 w-3.5" />
+                        Stream and score this dataset now
+                      </button>
+                    </div>
+                  </div>
+                </Banner>
+              </div>
+            ) : null}
+
             {uploadResult ? (
               <div className="mt-3">
-                <Banner tone="success" title={`${uploadResult.name} stored`}>
-                  {formatNumber(uploadResult.rows)} rows, {formatBytes(uploadResult.size_bytes)}. Start
-                  a stream from it below.
+                <Banner tone="success" title={`${uploadResult.name} uploaded successfully`}>
+                  <div className="mt-2 flex flex-col gap-2">
+                    <span className="text-[13px]">
+                      {formatNumber(uploadResult.rows)} rows ({formatBytes(uploadResult.size_bytes)}).
+                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        className="btn-primary btn-sm"
+                        onClick={() => trainOnDataset(uploadResult.name)}
+                        disabled={busy || training}
+                      >
+                        <Icon name="target" className="h-3.5 w-3.5" />
+                        Train Model on this Dataset
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-outline btn-sm"
+                        onClick={() => streamUploaded(uploadResult.name)}
+                        disabled={busy || training}
+                      >
+                        <Icon name="play" className="h-3.5 w-3.5" />
+                        Stream without retraining
+                      </button>
+                    </div>
+                  </div>
                 </Banner>
               </div>
             ) : null}
 
             {dataset && dataset.uploads && dataset.uploads.length ? (
-              <ul className="mt-4 divide-y divide-hairline border-t border-hairline">
-                {dataset.uploads.map((upload) => (
-                  <li key={upload.name} className="flex items-center justify-between gap-3 py-2.5">
-                    <div className="min-w-0">
-                      <p className="mono truncate text-ink-900">{upload.name}</p>
-                      <p className="text-2xs text-ink-500">{formatBytes(upload.size_bytes)}</p>
-                    </div>
-                    <button
-                      type="button"
-                      className="btn-outline btn-sm"
-                      onClick={() => streamUploaded(upload.name)}
-                      disabled={busy}
-                    >
-                      <Icon name="play" className="h-3.5 w-3.5" />
-                      Stream this
-                    </button>
-                  </li>
-                ))}
-              </ul>
+              <div className="mt-4">
+                <p className="text-[12.5px] font-semibold text-ink-900 mb-2">Uploaded datasets</p>
+                <ul className="divide-y divide-hairline border-t border-hairline">
+                  {dataset.uploads.map((upload) => {
+                    const isStreamingThis = isRunning && activeSourceName === upload.name;
+                    return (
+                      <li key={upload.name} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 py-3">
+                        <div className="min-w-0">
+                          <p className="mono truncate text-ink-900 flex items-center gap-2">
+                            {upload.name}
+                            {isStreamingThis ? (
+                              <span className="rounded-full bg-brand-50 border border-brand-200 px-2 py-0.5 text-2xs font-semibold text-brand-700">
+                                active stream
+                              </span>
+                            ) : null}
+                          </p>
+                          <p className="text-2xs text-ink-500">{formatBytes(upload.size_bytes)}</p>
+                        </div>
+                        <div className="flex items-center gap-2 self-start sm:self-auto">
+                          <button
+                            type="button"
+                            className="btn-outline btn-sm"
+                            onClick={() => trainOnDataset(upload.name)}
+                            disabled={busy || training}
+                            title="Train models on this dataset so inference scores accurately"
+                          >
+                            <Icon name="target" className="h-3.5 w-3.5" />
+                            Train
+                          </button>
+                          <button
+                            type="button"
+                            className={isStreamingThis ? "btn-danger btn-sm" : "btn-primary btn-sm"}
+                            onClick={() => (isStreamingThis ? stopStream() : streamUploaded(upload.name))}
+                            disabled={busy || training}
+                          >
+                            <Icon name={isStreamingThis ? "stop" : "play"} className="h-3.5 w-3.5" />
+                            {isStreamingThis ? "Stop" : "Stream"}
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
             ) : null}
 
             <p className="mt-4 text-2xs leading-relaxed text-ink-500">
-              Uploads land in <span className="mono">ml-engine/data/uploads</span>. To train on a new
-              file, point <span className="mono">DATA_PATH</span> at it and re-run the training
-              command.
+              Click <strong>Train</strong> to fit the ML algorithms on your uploaded CSV, or click <strong>Stream</strong> to replay and monitor transactions in real time.
             </p>
           </div>
         </Card>
